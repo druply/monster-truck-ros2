@@ -1,0 +1,15 @@
+services:
+  ros2_dev:
+    build: .
+    container_name: ros2_jazzy_dev
+    stdin_open: true
+    tty: true
+    volumes:
+      # Mount your local src folder into the container
+      - ./src:/ros2_ws/src
+      # Mount X11 socket for GUI forwarding
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    environment:
+      - DISPLAY=host.docker.internal:0
+      - ROS_DOMAIN_ID=42
+    command: bash

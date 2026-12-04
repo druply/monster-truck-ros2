@@ -1,0 +1,20 @@
+{
+    "name": "ROS 2 Jazzy Dev",
+    "dockerComposeFile": "../docker-compose.yml",
+    "service": "ros2_dev",
+    "workspaceFolder": "/ros2_ws",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-vscode.cpptools",
+                "ms-python.python",
+                "ms-iot.vscode-ros",
+                "twxs.cmake"
+            ],
+            "settings": {
+                "terminal.integrated.defaultProfile.linux": "bash"
+            }
+        }
+    },
+    "remoteUser": "root"
+}
