@@ -18,19 +18,7 @@ public:
         return {};
     }
 
-    [[nodiscard]] robot::Result<robot::EncoderTick> read() const override
-    {
-        if (!m_healthy)
-        {
-            return std::unexpected(robot::Error{
-                robot::Module::Encoder,
-                robot::ErrorCode::NotInitialized,
-                "Mock encoder is not initialized"});
-        }
-        return m_encoder;
-    }
-
-    robot::Result<void> run() override
+    [[nodiscard]] robot::Result<robot::EncoderTick> read() override
     {
         if (!m_healthy)
         {
@@ -44,7 +32,7 @@ public:
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now().time_since_epoch())
                 .count());
-        return {};
+        return m_encoder;
     }
 
     [[nodiscard]] bool is_healthy() const noexcept override { return m_healthy; }

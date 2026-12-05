@@ -1,18 +1,17 @@
-FROM osrf/ros:jazzy-desktop
+FROM ros:jazzy-ros-base-noble
 
-# Set bash as the default shell
-SHELL ["/bin/bash", "-c"]
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Install common ROS 2 development tools
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-jazzy-desktop \
+    libgpiod-dev \
     python3-colcon-common-extensions \
     python3-rosdep \
     git \
     nano \
     && rm -rf /var/lib/apt/lists/*
 
-# Automatically source ROS 2 when opening a terminal
-RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
-RUN echo "if [ -f /ros2_ws/install/setup.bash ]; then source /ros2_ws/install/setup.bash; fi" >> ~/.bashrc
-
 WORKDIR /ros2_ws
+
+RUN printf '\nsource /opt/ros/jazzy/setup.bash\n' >> /root/.bashrc && \
+    printf 'if [ -f /ros2_ws/install/setup.bash ]; then source /ros2_ws/install/setup.bash; fi\n' >> /root/.bashrc

@@ -100,14 +100,6 @@ Result<void> Robot::spin_once()
         return std::unexpected(std::move(error));
     };
 
-    if (auto result = m_hw.left_encoder->run(); !result)
-    {
-        return fail_safe(result.error());
-    }
-    if (auto result = m_hw.right_encoder->run(); !result)
-    {
-        return fail_safe(result.error());
-    }
     auto left_tick = m_hw.left_encoder->read();
     if (!left_tick)
     {

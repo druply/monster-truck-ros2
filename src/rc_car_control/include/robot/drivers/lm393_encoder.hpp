@@ -14,8 +14,7 @@ public:
     ~Lm393Encoder() override;
 
     Result<void> initialize() override;
-    [[nodiscard]] Result<EncoderTick> read() const override;
-    Result<void> run() override;
+    [[nodiscard]] Result<EncoderTick> read() override;
     [[nodiscard]] bool is_healthy() const noexcept override;
 
     // Called by the control loop to indicate the current motor direction.

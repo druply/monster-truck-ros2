@@ -13,16 +13,20 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBGPIODCXX REQUIRED IMPORTED_TARGET libgpiodcxx)
 
 add_library(rc_car_control_core
   src/app/robot.cpp
   src/app/robot_factory.cpp
   src/core/odometry.cpp
+  src/drivers/lm393_encoder.cpp
   src/drivers/pwm.cpp
 )
 target_include_directories(rc_car_control_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
+target_link_libraries(rc_car_control_core PUBLIC PkgConfig::LIBGPIODCXX)
 
 add_executable(drive_controller src/main.cpp)
 ament_target_dependencies(drive_controller rclcpp geometry_msgs)

@@ -1,10 +1,9 @@
 // src/drivers/lm393_encoder.cpp
 #include "robot/drivers/lm393_encoder.hpp"
 
-#include <gpiod.h>
-#include <poll.h>
-#include <unistd.h>
+#include <gpiod.hpp>
 #include <chrono>
+#include <exception>
 
 namespace robot::drivers
 {
@@ -24,7 +23,7 @@ namespace robot::drivers
             gpiod::chip chip{cfg.gpio_chip};
             gpiod::line line = chip.get_line(cfg.line);
             line.request({cfg.line_name, gpiod::line_request::EVENT_RISING_EDGE, 0});
-            return HardwareResult::success(std::move(line));
+            return HardwareResult{std::move(line)};
         }
         catch (const std::system_error &e)
         {
@@ -48,7 +47,6 @@ namespace robot::drivers
         EncoderTick last_tick{};
         bool healthy{false};
         gpiod::line line;
-        const auto timeout = std::chrono::milliseconds(10);
     };
 
     Lm393Encoder::Lm393Encoder(robot::config::EncoderConfig cfg)
@@ -77,9 +75,8 @@ namespace robot::drivers
         return {};
     }
 
-    Result<EncoderTick> Lm393Encoder::read() const
+    Result<EncoderTick> Lm393Encoder::read()
     {
-
         if (!is_healthy())
         {
             return std::unexpected(Error{
@@ -87,64 +84,36 @@ namespace robot::drivers
                 ErrorCode::NotInitialized,
                 "Encoder is not initialized"});
         }
-        return impl_->last_tick;
-        // if (impl_->line.event_wait(impl_->timeout))
-        // {
-        //     auto event = impl_->line.event_read();
-        //     // Atomically increment with relaxed memory order for peak ARM performance
-        //     impl_->ticks.fetch_add(1, std::memory_order_relaxed);
 
-        //     const auto event_time = std::chrono::seconds{event.ts.tv_sec} + std::chrono::nanoseconds{event.ts.tv_nsec};
-        //     const auto stamp_ms =
-        //         std::chrono::duration_cast<std::chrono::milliseconds>(event_time).count();
+        try
+        {
+            while (impl_->line.event_wait(std::chrono::milliseconds::zero()))
+            {
+                const auto event = impl_->line.event_read();
+                ++impl_->ticks;
 
-        //     return EncoderTick{
-        //         .stamp = static_cast<Timestamp>(stamp_ms),
-        //         .ticks = impl_->ticks.load(std::memory_order_relaxed)};
-        // }
-        // return std::nullopt;
-    }
-
-    Result<void> Lm393Encoder::run()
-    {
-        if (!is_healthy())
+                const auto stamp_ms =
+                    std::chrono::duration_cast<std::chrono::milliseconds>(event.timestamp).count();
+                impl_->last_tick = EncoderTick{
+                    .stamp = static_cast<Timestamp>(stamp_ms),
+                    .ticks = impl_->ticks};
+            }
+        }
+        catch (const std::exception& e)
         {
             return std::unexpected(Error{
                 Module::Encoder,
                 ErrorCode::IoFailure,
-                "Encoder is not healthy"});
+                "Failed to read encoder GPIO events: " + std::string(e.what())});
         }
-        if (impl_->line.event_wait(impl_->timeout))
-        {
-            auto event = impl_->line.event_read();
-            ++impl_->ticks;
 
-            const auto event_time = std::chrono::seconds{event.ts.tv_sec} + std::chrono::nanoseconds{event.ts.tv_nsec};
-            const auto stamp_ms =
-                std::chrono::duration_cast<std::chrono::milliseconds>(event_time).count();
-            impl_->last_tick = EncoderTick{
-                .stamp = static_cast<Timestamp>(stamp_ms),
-                .ticks = impl_->ticks
-            };
-            // return EncoderTick{
-            //     .stamp = static_cast<Timestamp>(stamp_ms),
-            //     .ticks = impl_->ticks.load(std::memory_order_relaxed)};
-        }
-        return Result<void>{};
+        return impl_->last_tick;
     }
 
     bool Lm393Encoder::is_healthy() const noexcept
     {
         return impl_ && impl_->healthy;
     }
-
-    // void Lm393Encoder::set_direction(bool reverse) noexcept
-    // {
-    //     if (impl_)
-    //     {
-    //         impl_->reverse.store(reverse, std::memory_order_relaxed);
-    //     }
-    // }
 
     Tick Lm393Encoder::ticks() const noexcept
     {
