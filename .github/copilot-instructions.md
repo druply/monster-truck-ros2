@@ -2,9 +2,12 @@
 
 This repository is for a ROS 2-controlled RC truck. Favor safe, incremental changes
 that are easy to test in simulation before being used with physical hardware.
+The project includes a docker container for development and testing, but the truck will be deployed on a raspberry pi 4.
 
 ## Project structure
 - The `src` directory contains ROS 2 packages for the truck.
+- `src/rc_car_control` contains the main drive controller node and related code.
+- `src/include` contains header files for the drive controller and related code.
 
 ## ROS 2 development
 - Check the repository and installed ROS 2 environment before assuming a
