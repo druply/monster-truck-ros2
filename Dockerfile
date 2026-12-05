@@ -4,6 +4,9 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-jazzy-desktop \
+    ros-jazzy-joint-state-publisher \
+    ros-jazzy-robot-state-publisher \
+    ros-jazzy-xacro \
     libgpiod-dev \
     python3-colcon-common-extensions \
     python3-rosdep \

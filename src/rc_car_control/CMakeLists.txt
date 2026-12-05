@@ -57,4 +57,10 @@ install(TARGETS
   DESTINATION lib/${PROJECT_NAME}
 )
 
+install(DIRECTORY
+  description
+  launch
+  DESTINATION share/${PROJECT_NAME}
+)
+
 ament_package()
