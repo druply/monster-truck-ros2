@@ -13,6 +13,8 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBGPIODCXX REQUIRED IMPORTED_TARGET libgpiodcxx)
 
@@ -29,7 +31,7 @@ target_include_directories(rc_car_control_core PUBLIC
 target_link_libraries(rc_car_control_core PUBLIC PkgConfig::LIBGPIODCXX)
 
 add_executable(drive_controller src/main.cpp)
-ament_target_dependencies(drive_controller rclcpp geometry_msgs)
+ament_target_dependencies(drive_controller rclcpp geometry_msgs nav_msgs sensor_msgs)
 target_link_libraries(drive_controller rc_car_control_core)
 target_include_directories(drive_controller PRIVATE test)
 
