@@ -15,7 +15,15 @@ Error missing_device_error()
     return Error{
         Module::Runtime,
         ErrorCode::InvalidArgument,
-        "Robot hardware is incomplete"};
+        "Robot sensors are incomplete"};
+}
+
+Error mismatched_motor_configuration_error()
+{
+    return Error{
+        Module::Motor,
+        ErrorCode::InvalidArgument,
+        "Rear and front motor outputs must both be configured or both be omitted"};
 }
 
 void append_shutdown_error(Error& error, const Error& shutdown_error)
@@ -40,10 +48,13 @@ Result<void> Robot::initialize()
     {
         return {};
     }
-    if (!m_hw.imu || !m_hw.left_encoder || !m_hw.right_encoder ||
-        !m_hw.rear_motor || !m_hw.front_motor)
+    if (!m_hw.imu || !m_hw.left_encoder || !m_hw.right_encoder)
     {
         return std::unexpected(missing_device_error());
+    }
+    if (static_cast<bool>(m_hw.rear_motor) != static_cast<bool>(m_hw.front_motor))
+    {
+        return std::unexpected(mismatched_motor_configuration_error());
     }
 
     if (auto result = m_hw.left_encoder->initialize(); !result)
@@ -58,22 +69,28 @@ Result<void> Robot::initialize()
     {
         return result;
     }
-    if (auto result = m_hw.rear_motor->initialize(); !result)
+    if (m_hw.rear_motor)
     {
-        return result;
-    }
-    m_rear_motor_initialized = true;
-
-    if (auto result = m_hw.front_motor->initialize(); !result)
-    {
-        Error error = result.error();
-        if (auto stop_result = shutdown(); !stop_result)
+        if (auto result = m_hw.rear_motor->initialize(); !result)
         {
-            append_shutdown_error(error, stop_result.error());
+            return result;
         }
-        return std::unexpected(std::move(error));
+        m_rear_motor_initialized = true;
     }
-    m_front_motor_initialized = true;
+
+    if (m_hw.front_motor)
+    {
+        if (auto result = m_hw.front_motor->initialize(); !result)
+        {
+            Error error = result.error();
+            if (auto stop_result = shutdown(); !stop_result)
+            {
+                append_shutdown_error(error, stop_result.error());
+            }
+            return std::unexpected(std::move(error));
+        }
+        m_front_motor_initialized = true;
+    }
 
     m_odometry = core::Odometry{};
     m_state = {};
@@ -152,6 +169,14 @@ Result<void> Robot::set_motor_output(MotorOutput output, const PWMCommand& comma
             Module::Motor,
             ErrorCode::InvalidArgument,
             "Invalid motor output selection"});
+    }
+
+    if (motor == nullptr)
+    {
+        return std::unexpected(Error{
+            Module::Motor,
+            ErrorCode::DeviceNotFound,
+            "Requested motor output is not configured"});
     }
 
     if (!std::isfinite(command.duty) || command.duty < 0.0 || command.duty > 1.0)

@@ -1,45 +1,15 @@
-// src/drivers/lm393_encoder.cpp
 #include "robot/drivers/lm393_encoder.hpp"
 
 #include <gpiod.hpp>
+
 #include <chrono>
 #include <exception>
+#include <memory>
+#include <string>
+#include <utility>
 
 namespace robot::drivers
 {
-    using HardwareResult = std::expected<gpiod::line, std::string>;
-
-    HardwareResult setup_gpio_line(robot::config::EncoderConfig &cfg) noexcept
-    {
-
-        if (cfg.line >= 32)
-        {
-            return std::unexpected("Invalid GPIO pin number: " + std::to_string(cfg.line));
-        }
-
-        // Wrap gpiod calls that may throw into a try/catch and convert exceptions to error_code.
-        try
-        {
-            gpiod::chip chip{cfg.gpio_chip};
-            gpiod::line line = chip.get_line(cfg.line);
-            line.request({cfg.line_name, gpiod::line_request::EVENT_RISING_EDGE, 0});
-            return HardwareResult{std::move(line)};
-        }
-        catch (const std::system_error &e)
-        {
-            return std::unexpected("System error occurred: " + std::string(e.what()));
-        }
-        catch (const std::exception &e)
-        {
-            // map generic exception -> appropriate error_code (adjust mapping as needed)
-            return std::unexpected("Unexpected error occurred: " + std::string(e.what()));
-        }
-        catch (...)
-        {
-            return std::unexpected("Unknown error occurred");
-        }
-    }
-
     struct Lm393Encoder::Impl
     {
         robot::config::EncoderConfig cfg{};
@@ -59,20 +29,39 @@ namespace robot::drivers
 
     Result<void> Lm393Encoder::initialize()
     {
-        // Initialize hardware safely using C++23 features
-        HardwareResult result = setup_gpio_line(impl_->cfg);
+        if (impl_->healthy)
+        {
+            return {};
+        }
+        if (impl_->cfg.gpio_chip.empty())
+        {
+            return std::unexpected(Error{
+                Module::Encoder,
+                ErrorCode::InvalidArgument,
+                "GPIO chip path must not be empty"});
+        }
 
-        if (!result)
+        try
+        {
+            gpiod::chip chip{impl_->cfg.gpio_chip};
+            auto line = chip.get_line(impl_->cfg.line);
+            line.request({
+                impl_->cfg.line_name,
+                gpiod::line_request::EVENT_RISING_EDGE,
+                0});
+
+            impl_->line = std::move(line);
+            impl_->healthy = true;
+            return {};
+        }
+        catch (const std::exception& e)
         {
             return std::unexpected(Error{
                 Module::Encoder,
                 ErrorCode::IoFailure,
-                "Failed to initialize GPIO line: " + result.error()});
+                "Failed to initialize GPIO line " + std::to_string(impl_->cfg.line) +
+                    " on " + impl_->cfg.gpio_chip + ": " + e.what()});
         }
-
-        impl_->line = std::move(result.value()); // move ownership of the line into impl_
-        impl_->healthy = true;
-        return {};
     }
 
     Result<EncoderTick> Lm393Encoder::read()
@@ -101,10 +90,20 @@ namespace robot::drivers
         }
         catch (const std::exception& e)
         {
+            impl_->healthy = false;
+            std::string message = "Failed to read encoder GPIO events: " + std::string(e.what());
+            try
+            {
+                impl_->line.release();
+            }
+            catch (const std::exception& release_error)
+            {
+                message += "; failed to release GPIO line: " + std::string(release_error.what());
+            }
             return std::unexpected(Error{
                 Module::Encoder,
                 ErrorCode::IoFailure,
-                "Failed to read encoder GPIO events: " + std::string(e.what())});
+                std::move(message)});
         }
 
         return impl_->last_tick;

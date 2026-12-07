@@ -1,9 +1,12 @@
 #include "robot/app/robot_factory.hpp"
 #include "robot/core/odometry.hpp"
+#include "robot/drivers/lm393_encoder.hpp"
+#include "robot/drivers/mpu9250_imu.hpp"
 #include "robot/drivers/pwm.hpp"
 #include "mocks/mock_encoder.hpp"
 #include "mocks/mock_imu.hpp"
 #include "mocks/mock_pwm.hpp"
+#include "utils/clock.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -84,6 +87,26 @@ void test_sensor_failure_stops_outputs()
     check(!(*robot_result)->spin_once());
 }
 
+void test_sensor_only_runtime_does_not_configure_actuators()
+{
+    robot::app::Hardware hardware{
+        .imu = std::make_unique<MockImu>(),
+        .left_encoder = std::make_unique<MockEncoder>(),
+        .right_encoder = std::make_unique<MockEncoder>(),
+        .rear_motor = nullptr,
+        .front_motor = nullptr};
+
+    auto robot_result = robot::app::make_robot_with_hardware(std::move(hardware));
+    check(robot_result);
+    check((*robot_result)->spin_once());
+
+    const auto motor_result =
+        (*robot_result)->set_motor_output(robot::app::MotorOutput::Rear, robot::PWMCommand{.duty = 0.2});
+    check(!motor_result);
+    check(motor_result.error().code == robot::ErrorCode::DeviceNotFound);
+    check((*robot_result)->shutdown());
+}
+
 void test_odometry_guards()
 {
     robot::core::Odometry odometry;
@@ -114,12 +137,29 @@ void test_pwm_configuration_validation()
     check(result.error().code == robot::ErrorCode::InvalidArgument);
     check(!pwm.set(robot::PWMCommand{.duty = 0.5}));
 }
+
+void test_real_driver_configuration_fails_before_hardware_access()
+{
+    robot::drivers::Lm393Encoder encoder(robot::config::EncoderConfig{.gpio_chip = ""});
+    const auto encoder_result = encoder.initialize();
+    check(!encoder_result);
+    check(encoder_result.error().code == robot::ErrorCode::InvalidArgument);
+
+    utils::Clock clock;
+    robot::drivers::Mpu9250Imu imu(clock, robot::drivers::Config{.i2c_retries = 0});
+    const auto imu_result = imu.initialize();
+    check(!imu_result);
+    check(imu_result.error().code == robot::ErrorCode::InvalidArgument);
+    check(!imu.read());
+}
 } // namespace
 
 int main()
 {
     test_robot_lifecycle_and_state();
     test_sensor_failure_stops_outputs();
+    test_sensor_only_runtime_does_not_configure_actuators();
     test_odometry_guards();
     test_pwm_configuration_validation();
+    test_real_driver_configuration_fails_before_hardware_access();
 }

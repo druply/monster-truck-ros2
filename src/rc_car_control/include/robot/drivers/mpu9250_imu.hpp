@@ -1,7 +1,8 @@
 // include/robot/drivers/mpu9250_imu.hpp
 #pragma once
-#include <memory>
-#include <string>
+
+#include <cstddef>
+#include <cstdint>
 #include "robot/hal/i_imu.hpp"
 #include "robot/hal/i_clock.hpp"
 
@@ -30,11 +31,11 @@ namespace robot::drivers
     class Mpu9250Imu final : public hal::IImu
     {
     public:
-        /// @brief Construct a new Mpu9250Imu instance
-        /// @param cfg Configuration for the MPU9250
-        /// @param clock Shared pointer to the clock instance
-        Mpu9250Imu(robot::hal::IClock &clock) : m_clock(clock) {};
-        //~Mpu9250Imu() override;
+        explicit Mpu9250Imu(robot::hal::IClock& clock, Config cfg = {});
+        ~Mpu9250Imu() override;
+
+        Mpu9250Imu(const Mpu9250Imu&) = delete;
+        Mpu9250Imu& operator=(const Mpu9250Imu&) = delete;
 
         Result<void> initialize() override;
         Result<ImuSample> read() override;
@@ -46,31 +47,24 @@ namespace robot::drivers
         bool m_healthy{false};
         int fd_i2c_ = -1;
 
-        // scale factors computed at init
-        float accel_scale_ = 1.0f;                // LSB->m/s^2
-        float gyro_scale_ = 1.0f;                 // LSB->deg/s
-        float mag_scale_[3] = {1.0f, 1.0f, 1.0f}; // uT per LSB
+        float accel_scale_ = 1.0f;
+        float gyro_scale_ = 1.0f;
+        float mag_scale_[3] = {1.0f, 1.0f, 1.0f};
 
-        // raw read helpers
         bool i2c_write_reg(uint8_t dev_addr, uint8_t reg, uint8_t val);
         bool i2c_read_regs(uint8_t dev_addr, uint8_t reg, uint8_t *buf, size_t len);
 
-        void close();
-        // low-level i2c
+        void close() noexcept;
         bool open_i2c();
-        void apply_default_config();
+        bool apply_default_config();
         float accel_fsr_to_scale(int fsr_g);
         float gyro_fsr_to_scale(int fsr_dps);
 
-        // AK8963 helpers
         bool setup_ak8963();
         bool read_ak8963_adjustment();
         bool read_ak8963_raw(int16_t out[3], uint8_t &st1);
 
-        // utility
         static int16_t be16(const uint8_t *b);
-        // static double monotonic_time_s();
-        // static Timestamp monotonic_time_ms();
     };
 
 } // namespace robot::drivers

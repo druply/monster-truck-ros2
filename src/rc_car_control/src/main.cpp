@@ -11,10 +11,11 @@
 #include "geometry_msgs/msg/twist.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "robot/app/robot_factory.hpp"
+#include "robot/config/encoder_config.hpp"
+#include "robot/drivers/lm393_encoder.hpp"
+#include "robot/drivers/mpu9250_imu.hpp"
 #include "sensor_msgs/msg/imu.hpp"
-#include "mocks/mock_encoder.hpp"
-#include "mocks/mock_imu.hpp"
-#include "mocks/mock_pwm.hpp"
+#include "utils/clock.hpp"
 
 class DriveController : public rclcpp::Node
 {
@@ -36,7 +37,9 @@ public:
     imu_publisher_ = this->create_publisher<sensor_msgs::msg::Imu>(
       "/imu/data_raw", rclcpp::SensorDataQoS());
 
-    RCLCPP_INFO(this->get_logger(), "RC Car Drive Controller started. Listening on /cmd_vel...");
+    RCLCPP_INFO(
+      this->get_logger(),
+      "Real sensors active; actuator outputs are unconfigured and /cmd_vel is ignored.");
 
     update_timer_ = this->create_wall_timer(
       std::chrono::milliseconds(100),
@@ -117,10 +120,8 @@ private:
 
   void cmd_vel_callback(const geometry_msgs::msg::Twist::SharedPtr msg) const
   {
-    double throttle = msg->linear.x;  // Forward/Reverse speed (m/s)
-    double steering = msg->angular.z; // Steering rate (rad/s)
-
-    RCLCPP_INFO(this->get_logger(), "Throttle: %.2f | Steering: %.2f", throttle, steering);
+    (void)msg;
+    RCLCPP_DEBUG(this->get_logger(), "Ignoring /cmd_vel because actuator outputs are unconfigured.");
   }
 
   robot::app::Robot &robot_;
@@ -141,12 +142,24 @@ int main(int argc, char *argv[])
 {
   rclcpp::init(argc, argv);
 
+  utils::Clock clock;
+  const robot::drivers::Config imu_config{
+      .i2c_bus = 1,
+      .mpu_addr = 0x68,
+      .use_internal_ak8963 = false};
+  const robot::config::EncoderConfig left_encoder_config{
+      .line_name = "left_encoder",
+      .line = 18};
+  const robot::config::EncoderConfig right_encoder_config{
+      .line_name = "right_encoder",
+      .line = 17};
+
   robot::app::Hardware hardware{
-      .imu = std::make_unique<MockImu>(),
-      .left_encoder = std::make_unique<MockEncoder>(),
-      .right_encoder = std::make_unique<MockEncoder>(),
-      .rear_motor = std::make_unique<MockPWM>(),
-      .front_motor = std::make_unique<MockPWM>()};
+      .imu = std::make_unique<robot::drivers::Mpu9250Imu>(clock, imu_config),
+      .left_encoder = std::make_unique<robot::drivers::Lm393Encoder>(left_encoder_config),
+      .right_encoder = std::make_unique<robot::drivers::Lm393Encoder>(right_encoder_config),
+      .rear_motor = nullptr,
+      .front_motor = nullptr};
 
   auto robot_result = robot::app::make_robot_with_hardware(std::move(hardware));
   if (!robot_result)

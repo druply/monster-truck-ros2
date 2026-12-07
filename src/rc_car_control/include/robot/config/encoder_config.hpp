@@ -29,7 +29,7 @@ namespace robot::config
 
     struct EncoderConfig
     {
-        std::string gpio_chip{"gpiochip0"};
+        std::string gpio_chip{"/dev/gpiochip0"};
         std::string line_name{};
         unsigned int line{17};             // single channel (D0)
 

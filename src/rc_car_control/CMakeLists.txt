@@ -23,6 +23,7 @@ add_library(rc_car_control_core
   src/app/robot_factory.cpp
   src/core/odometry.cpp
   src/drivers/lm393_encoder.cpp
+  src/drivers/mpu9250_imu.cpp
   src/drivers/pwm.cpp
 )
 target_include_directories(rc_car_control_core PUBLIC
@@ -33,7 +34,6 @@ target_link_libraries(rc_car_control_core PUBLIC PkgConfig::LIBGPIODCXX)
 add_executable(drive_controller src/main.cpp)
 ament_target_dependencies(drive_controller rclcpp geometry_msgs nav_msgs sensor_msgs)
 target_link_libraries(drive_controller rc_car_control_core)
-target_include_directories(drive_controller PRIVATE test)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

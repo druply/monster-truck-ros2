@@ -12,6 +12,7 @@ namespace robot::app
         std::unique_ptr<hal::IImu> imu;
         std::unique_ptr<hal::IEncoder> left_encoder;
         std::unique_ptr<hal::IEncoder> right_encoder;
+        // Optional for sensor-only operation; configure both motor outputs together.
         std::unique_ptr<hal::IPWM> rear_motor;
         std::unique_ptr<hal::IPWM> front_motor;
     };
